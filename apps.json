@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "catalogName": "SLVTOS // OFFICIAL SOFTWARE CATALOG",
+  "updatedAt": "2026-12-20",
+  "notes": "Host this file on GitHub (Raw URL) and set the URL in SLVTOS ToolHub -> CONFIG.",
+  "apps": [
+    { "id": "firefox",      "name": "Mozilla Firefox",         "category": "BROWSERS",    "type": "winget", "wingetId": "Mozilla.Firefox",                       "description": "Privacy-focused open-source web browser" },
+    { "id": "brave",        "name": "Brave Browser",           "category": "BROWSERS",    "type": "winget", "wingetId": "Brave.Brave",                           "description": "Chromium browser with built-in ad & tracker shield" },
+    { "id": "librewolf",    "name": "LibreWolf",               "category": "BROWSERS",    "type": "winget", "wingetId": "LibreWolf.LibreWolf",                   "description": "Hardened Firefox fork with zero telemetry" },
+    { "id": "chrome",       "name": "Google Chrome",           "category": "BROWSERS",    "type": "winget", "wingetId": "Google.Chrome",                         "description": "Standard Google Chromium browser" },
+    { "id": "vivaldi",      "name": "Vivaldi",                 "category": "BROWSERS",    "type": "winget", "wingetId": "Vivaldi.Vivaldi",                       "description": "Power-user customizable browser" },
+
+    { "id": "7zip",         "name": "7-Zip",                   "category": "SYSTEM",      "type": "winget", "wingetId": "7zip.7zip",                             "description": "Fast open-source archiver (7z/zip/rar/wim/iso)" },
+    { "id": "everything",   "name": "Everything",              "category": "SYSTEM",      "type": "winget", "wingetId": "voidtools.Everything",                  "description": "Instant NTFS file search engine" },
+    { "id": "powertoys",    "name": "Microsoft PowerToys",     "category": "SYSTEM",      "type": "winget", "wingetId": "Microsoft.PowerToys",                   "description": "Power user utilities (FancyZones, Run, Picker)" },
+    { "id": "sysinternals", "name": "Sysinternals Suite",      "category": "SYSTEM",      "type": "winget", "wingetId": "Microsoft.Sysinternals.Suite",          "description": "Process Explorer, Autoruns, Procmon, TCPView" },
+    { "id": "rufus",        "name": "Rufus",                   "category": "SYSTEM",      "type": "winget", "wingetId": "Rufus.Rufus",                           "description": "Bootable USB ISO writer" },
+    { "id": "startallback", "name": "StartAllBack",            "category": "SYSTEM",      "type": "winget", "wingetId": "StartIsBack.StartAllBack",              "description": "Classic Windows taskbar & start menu enhancer" },
+    { "id": "nilesoft",     "name": "Nilesoft Shell",          "category": "SYSTEM",      "type": "winget", "wingetId": "Nilesoft.Shell",                        "description": "Minimal fast Windows 11 context menu manager" },
+
+    { "id": "vcredist",     "name": "VC++ Redistributable AIO","category": "RUNTIMES",    "type": "winget", "wingetId": "Microsoft.VCRedist.2015+.x64",          "description": "Visual C++ 2015-2022+ runtime libraries (x64)" },
+    { "id": "vcredist86",   "name": "VC++ Redist (x86)",       "category": "RUNTIMES",    "type": "winget", "wingetId": "Microsoft.VCRedist.2015+.x86",          "description": "Visual C++ 2015-2022+ runtime libraries (x86)" },
+    { "id": "dotnet8",      "name": ".NET 8 Desktop Runtime",  "category": "RUNTIMES",    "type": "winget", "wingetId": "Microsoft.DotNet.DesktopRuntime.8",     "description": "Required by many modern Windows desktop apps" },
+    { "id": "directx",      "name": "DirectX End-User Runtime","category": "RUNTIMES",    "type": "winget", "wingetId": "Microsoft.DirectX",                     "description": "Legacy DX9/DX10/DX11 shader & audio libraries" },
+    { "id": "webview2",     "name": "WebView2 Runtime",        "category": "RUNTIMES",    "type": "winget", "wingetId": "Microsoft.EdgeWebView2Runtime",         "description": "Optional runtime for apps that require WebView2" },
+
+    { "id": "vlc",          "name": "VLC Media Player",        "category": "MEDIA",       "type": "winget", "wingetId": "VideoLAN.VLC",                          "description": "Lightweight universal audio/video player" },
+    { "id": "mpvnet",       "name": "mpv.net",                 "category": "MEDIA",       "type": "winget", "wingetId": "mpv.net",                               "description": "Minimalist GPU-accelerated media player" },
+    { "id": "obs",          "name": "OBS Studio",              "category": "MEDIA",       "type": "winget", "wingetId": "OBSProject.OBSStudio",                  "description": "Recording & live streaming suite" },
+    { "id": "sharex",       "name": "ShareX",                  "category": "MEDIA",       "type": "winget", "wingetId": "ShareX.ShareX",                         "description": "Screen capture, annotations & workflows" },
+
+    { "id": "telegram",     "name": "Telegram Desktop",        "category": "GAMING & NET","type": "winget", "wingetId": "Telegram.TelegramDesktop",              "description": "Fast desktop messaging client" },
+    { "id": "discord",      "name": "Discord",                 "category": "GAMING & NET","type": "winget", "wingetId": "Discord.Discord",                       "description": "Voice & text communication" },
+    { "id": "steam",        "name": "Steam",                   "category": "GAMING & NET","type": "winget", "wingetId": "Valve.Steam",                           "description": "PC gaming distribution platform" },
+    { "id": "qbittorrent",  "name": "qBittorrent",             "category": "GAMING & NET","type": "winget", "wingetId": "qBittorrent.qBittorrent",               "description": "Clean open-source BitTorrent client" },
+    { "id": "wireguard",    "name": "WireGuard",               "category": "GAMING & NET","type": "winget", "wingetId": "WireGuard.WireGuard",                   "description": "Minimal fast kernel-mode VPN client" },
+    { "id": "clashverge",   "name": "Clash Verge Rev",         "category": "GAMING & NET","type": "winget", "wingetId": "ClashVergeRev.ClashVergeRev",           "description": "Modern Clash Meta / Mihomo proxy & VPN GUI client" },
+
+    { "id": "hwinfo",       "name": "HWiNFO64",                "category": "DIAGNOSTICS", "type": "winget", "wingetId": "REALiX.HWiNFO",                         "description": "Hardware info, sensors & real-time telemetry" },
+    { "id": "cpuz",         "name": "CPU-Z",                   "category": "DIAGNOSTICS", "type": "winget", "wingetId": "CPUID.CPU-Z",                           "description": "CPU, RAM timings & motherboard diagnostics" },
+    { "id": "crystaldisk",  "name": "CrystalDiskInfo",         "category": "DIAGNOSTICS", "type": "winget", "wingetId": "CrystalDewWorld.CrystalDiskInfo",       "description": "NVMe/SATA S.M.A.R.T. health monitor" },
+    { "id": "cdm",          "name": "CrystalDiskMark",         "category": "DIAGNOSTICS", "type": "winget", "wingetId": "CrystalDewWorld.CrystalDiskMark",       "description": "Disk read/write speed benchmark" },
+    { "id": "gpu-z",        "name": "TechPowerUp GPU-Z",       "category": "DIAGNOSTICS", "type": "winget", "wingetId": "TechPowerUp.GPU-Z",                     "description": "Graphics card clocks, BIOS & sensors" },
+
+    { "id": "vscode",       "name": "Visual Studio Code",      "category": "DEV",         "type": "winget", "wingetId": "Microsoft.VisualStudioCode",            "description": "Extensible lightweight code editor" },
+    { "id": "git",          "name": "Git",                     "category": "DEV",         "type": "winget", "wingetId": "Git.Git",                               "description": "Distributed version control system" },
+    { "id": "notepadpp",    "name": "Notepad++",               "category": "DEV",         "type": "winget", "wingetId": "Notepad++.Notepad++",                   "description": "Fast tabbed text & source code editor" },
+    { "id": "winterm",      "name": "Windows Terminal",        "category": "DEV",         "type": "winget", "wingetId": "Microsoft.WindowsTerminal",             "description": "Modern GPU-accelerated console terminal" },
+    { "id": "python3",      "name": "Python 3.13",             "category": "DEV",         "type": "winget", "wingetId": "Python.Python.3.13",                    "description": "Python interpreter & pip package manager" },
+    { "id": "rustup",       "name": "Rust (rustup)",           "category": "DEV",         "type": "winget", "wingetId": "Rustlang.Rustup",                       "description": "Rust toolchain installer (rustc, cargo, rustup)" },
+    { "id": "golang",       "name": "Go (Golang)",             "category": "DEV",         "type": "winget", "wingetId": "GoLang.Go",                             "description": "Go programming language compiler & tools" }
+  ]
+}

@@ -1,0 +1,17 @@
+# .NET build artifacts & local outputs
+bin/
+obj/
+dist/
+*.exe
+*.pdb
+*.user
+*.suo
+*.cache.json
+toolhub.config.json
+self-test.log
+
+# IDE / OS
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini

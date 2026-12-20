@@ -1,0 +1,42 @@
+name: Release SLVTOS ToolHub
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Publish SlvtToolHub.exe (win-x64 self-contained)
+        run: dotnet publish src/SlvtToolHub.csproj -c Release -o dist --nologo
+
+      - name: Compute SHA-256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Path dist/SlvtToolHub.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  SlvtToolHub.exe" | Set-Content -Path SHA256SUMS.txt -Encoding ASCII
+          Get-Content SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/SlvtToolHub.exe
+            apps.json
+            SHA256SUMS.txt
+          generate_release_notes: true
