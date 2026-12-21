@@ -8,9 +8,9 @@
         WindowStyle="None"
         AllowsTransparency="False"
         ResizeMode="CanResizeWithGrip"
-        Background="#050505"
+        Background="#090909"
         FontFamily="Consolas, Courier New">
-  <Border BorderBrush="#262626" BorderThickness="1" Background="#050505">
+  <Border BorderBrush="#303030" BorderThickness="1" Background="#090909">
     <Grid>
       <Grid.RowDefinitions>
         <RowDefinition Height="38"/>
