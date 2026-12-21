@@ -38,7 +38,23 @@ namespace SlvtToolHub.Models
         public string Status
         {
             get { return _status; }
-            set { _status = value; OnPropertyChanged("Status"); }
+            set
+            {
+                _status = value;
+                OnPropertyChanged("Status");
+                OnPropertyChanged("StatusColor");
+            }
+        }
+
+        public string StatusColor
+        {
+            get
+            {
+                if (_status == "[OK]") return "#4ADE80";
+                if (_status == "[FAIL]") return "#F87171";
+                if (_status == "INSTALLING..." || _status == "RUNNING...") return "#FFFFFF";
+                return "#9A9A9A";
+            }
         }
 
         public string SourceBadge

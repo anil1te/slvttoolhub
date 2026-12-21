@@ -21,6 +21,7 @@ namespace SlvtToolHub
 
         private HubSettings _settings;
         private List<AppEntry> _allApps = new List<AppEntry>();
+        private string _activeCategory = "ALL";
         private bool _isBusy = false;
 
         public MainWindow()
@@ -38,6 +39,7 @@ namespace SlvtToolHub
             TxtLocalPath.Text = _settings.localCatalogPath ?? "";
 
             HighlightNav("software");
+            HighlightCategoryChip("ALL");
             RefreshTweaks();
             Loaded += async (s, e) => await LoadCatalogAsync(true);
         }
@@ -62,14 +64,68 @@ namespace SlvtToolHub
         private void ApplyFilter()
         {
             string q = (TxtSearch.Text ?? "").Trim();
-            var view = string.IsNullOrEmpty(q)
-                ? _allApps
-                : _allApps.Where(a =>
+            IEnumerable<AppEntry> view = _allApps;
+
+            if (string.Equals(_activeCategory, "ONESHOT", StringComparison.OrdinalIgnoreCase))
+            {
+                view = view.Where(a => string.Equals(a.type, "oneshot", StringComparison.OrdinalIgnoreCase));
+            }
+            else if (!string.Equals(_activeCategory, "ALL", StringComparison.OrdinalIgnoreCase))
+            {
+                view = view.Where(a => string.Equals((a.category ?? "").Trim(), _activeCategory, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrEmpty(q))
+            {
+                view = view.Where(a =>
                     (a.name ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
                     (a.category ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    (a.description ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            ListApps.ItemsSource = view;
+                    (a.description ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+
+            ListApps.ItemsSource = view.ToList();
             UpdateInstallCount();
+        }
+
+        private void HighlightCategoryChip(string cat)
+        {
+            _activeCategory = cat;
+            foreach (var child in PanelCategoryChips.Children)
+            {
+                var btn = child as Button;
+                if (btn == null) continue;
+                bool active = string.Equals(btn.Tag as string, cat, StringComparison.OrdinalIgnoreCase);
+                btn.Background = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(14, 14, 14));
+                btn.Foreground = active ? new SolidColorBrush(Color.FromRgb(5, 5, 5)) : new SolidColorBrush(Color.FromRgb(190, 190, 190));
+                btn.BorderBrush = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(38, 38, 38));
+            }
+        }
+
+        private void CatChip_Click(object sender, RoutedEventArgs e)
+        {
+            var b = sender as Button;
+            if (b == null) return;
+            HighlightCategoryChip(b.Tag as string ?? "ALL");
+            ApplyFilter();
+        }
+
+        private void BtnEssentials_Click(object sender, RoutedEventArgs e)
+        {
+            var essentials = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "7zip", "everything", "vcredist", "vcredist86", "dotnet8", "directx", "notepadpp", "winterm"
+            };
+            int count = 0;
+            foreach (var a in _allApps)
+            {
+                if (essentials.Contains(a.id ?? ""))
+                {
+                    a.IsSelected = true;
+                    count++;
+                }
+            }
+            UpdateInstallCount();
+            AppendLog("[OK] Selected " + count + " essential packages.");
         }
 
         private void UpdateInstallCount()
@@ -81,6 +137,13 @@ namespace SlvtToolHub
         private void RefreshTweaks()
         {
             ListTweaks.ItemsSource = _tweakSvc.QueryAllStates();
+            string exe = _tweakSvc.FindSlvtBarExe();
+            bool running = _tweakSvc.IsSlvtBarRunning();
+            bool autostart = _tweakSvc.IsSlvtBarAutostart();
+            TxtSlvtBarStatus.Text = "STATUS: " + (running ? "RUNNING" : "STOPPED")
+                + "  |  AUTOSTART: " + (autostart ? "ON" : "OFF")
+                + "  |  EXE: " + (string.IsNullOrEmpty(exe) ? "MISSING" : exe);
+            BtnSlvtBarAutostart.Content = autostart ? "[ AUTOSTART: ON ]" : "[ AUTOSTART: OFF ]";
         }
 
         private void HighlightNav(string active)
@@ -132,6 +195,20 @@ namespace SlvtToolHub
             {
                 AppendLog("[!] No applications selected.");
                 return;
+            }
+
+            // Auto-prepend WebView2 Runtime if Clash Verge Rev is selected and WebView2 is missing.
+            bool wantsClash = selected.Any(a => string.Equals(a.id, "clashverge", StringComparison.OrdinalIgnoreCase));
+            bool alreadyHasWv2 = selected.Any(a => string.Equals(a.id, "webview2", StringComparison.OrdinalIgnoreCase));
+            if (wantsClash && !alreadyHasWv2 && !_tweakSvc.IsWebView2Installed())
+            {
+                var wv2 = _allApps.FirstOrDefault(a => string.Equals(a.id, "webview2", StringComparison.OrdinalIgnoreCase));
+                if (wv2 != null)
+                {
+                    wv2.IsSelected = true;
+                    selected.Insert(0, wv2);
+                    AppendLog("[AUTO] Prepended WebView2 Runtime (required by Clash Verge Rev).");
+                }
             }
             bool needsWinget = selected.Any(a =>
                 !string.Equals(a.type, "direct", StringComparison.OrdinalIgnoreCase) &&
@@ -191,12 +268,10 @@ namespace SlvtToolHub
                     }
                     break;
                 case "hvci":
-                    if (!_tweakSvc.IsAdmin()) res = "[!] Administrator privileges required.";
-                    else
-                    {
-                        Process.Start(new ProcessStartInfo("reg.exe", @"add ""HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"" /v Enabled /t REG_DWORD /d " + (enable ? "1" : "0") + " /f") { UseShellExecute = false, CreateNoWindow = true });
-                        res = "[OK] HVCI set to " + (enable ? "ON" : "OFF") + " (reboot required).";
-                    }
+                    res = _tweakSvc.SetVbsHvci(enable);
+                    break;
+                case "mouse_raw":
+                    res = _tweakSvc.SetRawMouseInput(enable);
                     break;
             }
             AppendLog(res);
@@ -213,6 +288,76 @@ namespace SlvtToolHub
             foreach (var p in Process.GetProcessesByName("explorer")) { try { p.Kill(); } catch { } }
             Process.Start("explorer.exe");
             AppendLog("[OK] Restarted explorer.exe.");
+        }
+
+        private void BtnSlvtBarStart_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.StartOrRestartSlvtBar()); RefreshTweaks(); }
+        private void BtnSlvtBarStop_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.StopSlvtBarAndRestoreTaskbar()); RefreshTweaks(); }
+        private void BtnSlvtBarAutostart_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.SetSlvtBarAutostart(!_tweakSvc.IsSlvtBarAutostart())); RefreshTweaks(); }
+        private async void BtnSlvtBarUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            BtnSlvtBarUpdate.IsEnabled = false;
+            try
+            {
+                string target = _tweakSvc.FindSlvtBarExe() ?? @"C:\SLVTOS\SlvtBar\slvtbar.exe";
+                await _updateSvc.UpdateSlvtBarFromGitHubAsync(target, msg => Dispatcher.Invoke(() => AppendLog(msg)));
+                RefreshTweaks();
+            }
+            finally
+            {
+                BtnSlvtBarUpdate.IsEnabled = true;
+            }
+        }
+
+        private async void BtnCompactQuery_Click(object sender, RoutedEventArgs e)
+        {
+            TxtCompactOsState.Text = "STATE: QUERYING...";
+            string state = await Task.Run(() => _tweakSvc.QueryCompactOsState());
+            TxtCompactOsState.Text = "STATE: " + state;
+            AppendLog("[OK] CompactOS state: " + state);
+        }
+
+        private async void BtnCompactOn_Click(object sender, RoutedEventArgs e)
+        {
+            BtnCompactOn.IsEnabled = false;
+            BtnCompactOff.IsEnabled = false;
+            AppendLog("[RUN] Enabling CompactOS (may take several minutes)...");
+            try
+            {
+                string res = await Task.Run(() => _tweakSvc.RunCompactOs(true));
+                AppendLog(res);
+                string state = await Task.Run(() => _tweakSvc.QueryCompactOsState());
+                TxtCompactOsState.Text = "STATE: " + state;
+            }
+            finally
+            {
+                BtnCompactOn.IsEnabled = true;
+                BtnCompactOff.IsEnabled = true;
+            }
+        }
+
+        private async void BtnCompactOff_Click(object sender, RoutedEventArgs e)
+        {
+            BtnCompactOn.IsEnabled = false;
+            BtnCompactOff.IsEnabled = false;
+            AppendLog("[RUN] Disabling CompactOS (may take several minutes)...");
+            try
+            {
+                string res = await Task.Run(() => _tweakSvc.RunCompactOs(false));
+                AppendLog(res);
+                string state = await Task.Run(() => _tweakSvc.QueryCompactOsState());
+                TxtCompactOsState.Text = "STATE: " + state;
+            }
+            finally
+            {
+                BtnCompactOn.IsEnabled = true;
+                BtnCompactOff.IsEnabled = true;
+            }
+        }
+
+        private void BtnDns_Click(object sender, RoutedEventArgs e)
+        {
+            var b = sender as Button;
+            if (b != null) AppendLog(_tweakSvc.SetDnsPreset(b.Tag as string ?? "DHCP"));
         }
 
         private void BtnFlushTemp_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.FlushDnsAndTemp()); }

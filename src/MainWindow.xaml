@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="SLVTOS // TOOLHUB"
-        Width="1120" Height="700"
-        MinWidth="960" MinHeight="620"
+        Width="1180" Height="740"
+        MinWidth="980" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="False"
@@ -90,24 +90,39 @@
         <Grid x:Name="ViewSoftware" Grid.Column="1" Margin="20,16">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
 
-          <Grid Grid.Row="0" Margin="0,0,0,12">
+          <Grid Grid.Row="0" Margin="0,0,0,10">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="Auto"/>
               <ColumnDefinition Width="Auto"/>
               <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBox x:Name="TxtSearch" Grid.Column="0" TextChanged="TxtSearch_TextChanged" Margin="0,0,8,0"/>
-            <Button Grid.Column="1" Content="[ SYNC GITHUB ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnSync_Click"/>
-            <Button Grid.Column="2" Content="[ CLEAR ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnClearSel_Click"/>
-            <Button x:Name="BtnInstallSelected" Grid.Column="3" Content="[ INSTALL SELECTED (0) ]" Style="{StaticResource MonoBtnPrimary}" Click="BtnInstall_Click"/>
+            <Button Grid.Column="1" Content="[ ESSENTIALS ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnEssentials_Click"/>
+            <Button Grid.Column="2" Content="[ SYNC GITHUB ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnSync_Click"/>
+            <Button Grid.Column="3" Content="[ CLEAR ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnClearSel_Click"/>
+            <Button x:Name="BtnInstallSelected" Grid.Column="4" Content="[ INSTALL SELECTED (0) ]" Style="{StaticResource MonoBtnPrimary}" Click="BtnInstall_Click"/>
           </Grid>
 
-          <Border Grid.Row="1" BorderBrush="#262626" BorderThickness="1" Background="#080808">
+          <WrapPanel x:Name="PanelCategoryChips" Grid.Row="1" Margin="0,0,0,10">
+            <Button Content="ALL" Tag="ALL" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+            <Button Content="RUNTIMES" Tag="RUNTIMES" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+            <Button Content="BROWSERS" Tag="BROWSERS" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+            <Button Content="DEV" Tag="DEV" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+            <Button Content="GAMING &amp; NET" Tag="GAMING &amp; NET" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+            <Button Content="MEDIA" Tag="MEDIA" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+            <Button Content="SYSTEM" Tag="SYSTEM" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+            <Button Content="DIAGNOSTICS" Tag="DIAGNOSTICS" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+            <Button Content="ONESHOT" Tag="ONESHOT" Style="{StaticResource MonoBtn}" Padding="10,4" FontSize="10" Margin="0,0,6,4" Click="CatChip_Click"/>
+          </WrapPanel>
+
+          <Border Grid.Row="2" BorderBrush="#262626" BorderThickness="1" Background="#080808">
             <ListBox x:Name="ListApps" Background="Transparent" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      Padding="6">
@@ -149,14 +164,14 @@
                     <TextBlock Grid.Column="2" Text="{Binding name}" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="3" Text="{Binding category}" Foreground="#707070" FontSize="10" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="4" Text="{Binding description}" Foreground="#8A8A8A" FontSize="11" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="5" Text="{Binding Status}" Foreground="#FFFFFF" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="5" Text="{Binding Status}" Foreground="{Binding StatusColor}" FontSize="10" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
           </Border>
 
-          <StackPanel Grid.Row="2" Margin="0,10,0,0">
+          <StackPanel Grid.Row="3" Margin="0,10,0,0">
             <ProgressBar x:Name="ProgInstall" Minimum="0" Maximum="100" Value="0"/>
           </StackPanel>
         </Grid>
@@ -190,7 +205,20 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock Text="// QUICK OS ACTIONS" Foreground="#525252" FontSize="10" Margin="0,14,0,8"/>
+            <TextBlock Text="// SLVTBAR // TASKBAR REPLACEMENT" Foreground="#525252" FontSize="10" Margin="0,14,0,8"/>
+            <Border Background="#0E0E0E" BorderBrush="#262626" BorderThickness="1" Padding="14,12" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock x:Name="TxtSlvtBarStatus" Text="STATUS: CHECKING..." Foreground="#F2F2F2" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,10"/>
+                <WrapPanel>
+                  <Button Content="[ START / RESTART ]" Style="{StaticResource MonoBtnPrimary}" Margin="0,0,8,6" Click="BtnSlvtBarStart_Click"/>
+                  <Button Content="[ RESTORE WIN TASKBAR ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Click="BtnSlvtBarStop_Click"/>
+                  <Button x:Name="BtnSlvtBarAutostart" Content="[ TOGGLE AUTOSTART ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Click="BtnSlvtBarAutostart_Click"/>
+                  <Button x:Name="BtnSlvtBarUpdate" Content="[ UPDATE FROM GITHUB ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Click="BtnSlvtBarUpdate_Click"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <TextBlock Text="// QUICK OS ACTIONS" Foreground="#525252" FontSize="10" Margin="0,4,0,8"/>
             <WrapPanel>
               <Button Content="[ INSTALL MS STORE (wsreset -i) ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,8" Click="BtnStore_Click"/>
               <Button Content="[ ULTIMATE PERFORMANCE PLAN ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,8" Click="BtnPower_Click"/>
@@ -200,32 +228,59 @@
         </ScrollViewer>
 
         <!-- VIEW 3: CLEANUP & BOOT LOGO -->
-        <StackPanel x:Name="ViewCleanup" Grid.Column="1" Margin="20,16" Visibility="Collapsed">
-          <TextBlock Text="[ 03 // MAINTENANCE &amp; UEFI BOOT LOGO ]" Foreground="#FFFFFF" FontSize="13" FontWeight="Bold" Margin="0,0,0,14"/>
+        <ScrollViewer x:Name="ViewCleanup" Grid.Column="1" Margin="20,16" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <TextBlock Text="[ 03 // MAINTENANCE &amp; UEFI BOOT LOGO ]" Foreground="#FFFFFF" FontSize="13" FontWeight="Bold" Margin="0,0,0,14"/>
 
-          <Border Background="#0E0E0E" BorderBrush="#262626" BorderThickness="1" Padding="18" Margin="0,0,0,12">
-            <StackPanel>
-              <TextBlock Text="SYSTEM CLEANUP" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
-              <TextBlock Text="Flush DNS cache, purge %TEMP%, or run DISM WinSxS component cleanup." Foreground="#8A8A8A" FontSize="11" Margin="0,0,0,12"/>
-              <StackPanel Orientation="Horizontal">
-                <Button Content="[ FLUSH DNS + TEMP ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnFlushTemp_Click"/>
-                <Button Content="[ DISM WINSXS RESETBASE ]" Style="{StaticResource MonoBtn}" Click="BtnDismCleanup_Click"/>
+            <Border Background="#0E0E0E" BorderBrush="#262626" BorderThickness="1" Padding="18" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="SYSTEM CLEANUP" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
+                <TextBlock Text="Flush DNS cache, purge %TEMP%, or run DISM WinSxS component cleanup." Foreground="#8A8A8A" FontSize="11" Margin="0,0,0,12"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="[ FLUSH DNS + TEMP ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnFlushTemp_Click"/>
+                  <Button Content="[ DISM WINSXS RESETBASE ]" Style="{StaticResource MonoBtn}" Click="BtnDismCleanup_Click"/>
+                </StackPanel>
               </StackPanel>
-            </StackPanel>
-          </Border>
+            </Border>
 
-          <Border Background="#0E0E0E" BorderBrush="#262626" BorderThickness="1" Padding="18">
-            <StackPanel>
-              <TextBlock Text="CUSTOM UEFI BOOT LOGO (HackBGRT)" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
-              <TextBlock Text="Replaces the motherboard logo during Windows boot with SLVTOS monochrome cybersigilism logo. No TESTSIGNING required. Note: requires Secure Boot OFF (or MOK key enrolled)." Foreground="#8A8A8A" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
-              <StackPanel Orientation="Horizontal">
-                <Button Content="[ CHECK STATUS ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnBgrtStatus_Click"/>
-                <Button Content="[ INSTALL BOOT LOGO ]" Style="{StaticResource MonoBtnPrimary}" Margin="0,0,8,0" Click="BtnBgrtInstall_Click"/>
-                <Button Content="[ UNINSTALL / REVERT ]" Style="{StaticResource MonoBtn}" Click="BtnBgrtRemove_Click"/>
+            <Border Background="#0E0E0E" BorderBrush="#262626" BorderThickness="1" Padding="18" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="COMPACTOS (DISK COMPRESSION)" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
+                <TextBlock x:Name="TxtCompactOsState" Text="STATE: CLICK QUERY TO CHECK" Foreground="#8A8A8A" FontSize="11" Margin="0,0,0,12"/>
+                <WrapPanel>
+                  <Button Content="[ QUERY STATE ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Click="BtnCompactQuery_Click"/>
+                  <Button x:Name="BtnCompactOn" Content="[ ENABLE COMPACTOS ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Click="BtnCompactOn_Click"/>
+                  <Button x:Name="BtnCompactOff" Content="[ DISABLE COMPACTOS ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Click="BtnCompactOff_Click"/>
+                </WrapPanel>
               </StackPanel>
-            </StackPanel>
-          </Border>
-        </StackPanel>
+            </Border>
+
+            <Border Background="#0E0E0E" BorderBrush="#262626" BorderThickness="1" Padding="18" Margin="0,0,0,12">
+              <StackPanel>
+                <TextBlock Text="QUICK DNS SWITCHER" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
+                <TextBlock Text="Apply DNS servers across all active network adapters and flush DNS cache." Foreground="#8A8A8A" FontSize="11" Margin="0,0,0,12"/>
+                <WrapPanel>
+                  <Button Content="[ 1.1.1.1 CLOUDFLARE ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Tag="1.1.1.1" Click="BtnDns_Click"/>
+                  <Button Content="[ 9.9.9.9 QUAD9 ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Tag="9.9.9.9" Click="BtnDns_Click"/>
+                  <Button Content="[ 8.8.8.8 GOOGLE ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Tag="8.8.8.8" Click="BtnDns_Click"/>
+                  <Button Content="[ DHCP AUTO ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,6" Tag="DHCP" Click="BtnDns_Click"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Background="#0E0E0E" BorderBrush="#262626" BorderThickness="1" Padding="18">
+              <StackPanel>
+                <TextBlock Text="CUSTOM UEFI BOOT LOGO (HackBGRT)" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold" Margin="0,0,0,6"/>
+                <TextBlock Text="Replaces the motherboard logo during Windows boot with SLVTOS monochrome cybersigilism logo. No TESTSIGNING required. Note: requires Secure Boot OFF (or MOK key enrolled)." Foreground="#8A8A8A" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="[ CHECK STATUS ]" Style="{StaticResource MonoBtn}" Margin="0,0,8,0" Click="BtnBgrtStatus_Click"/>
+                  <Button Content="[ INSTALL BOOT LOGO ]" Style="{StaticResource MonoBtnPrimary}" Margin="0,0,8,0" Click="BtnBgrtInstall_Click"/>
+                  <Button Content="[ UNINSTALL / REVERT ]" Style="{StaticResource MonoBtn}" Click="BtnBgrtRemove_Click"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
 
         <!-- VIEW 4: CONFIG (GITHUB CATALOG URL) -->
         <StackPanel x:Name="ViewConfig" Grid.Column="1" Margin="20,16" Visibility="Collapsed">

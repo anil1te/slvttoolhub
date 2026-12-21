@@ -20,7 +20,7 @@ namespace SlvtToolHub.Services
 
     public class UpdateService
     {
-        public const string CurrentVersion = "1.0.0";
+        public const string CurrentVersion = "1.1.0";
 
         public async Task<UpdateCheckResult> CheckForUpdateAsync(string githubRepo)
         {
@@ -100,6 +100,80 @@ namespace SlvtToolHub.Services
                     IsConfigured = true,
                     Message = "[ERR] Update check failed: " + ex.Message
                 };
+            }
+        }
+
+        public async Task<bool> UpdateSlvtBarFromGitHubAsync(string targetExePath, Action<string> log)
+        {
+            const string apiUrl = "https://api.github.com/repos/anil1te/slvtbar/releases/latest";
+            try
+            {
+                if (log != null) log("[GET] Checking GitHub Releases for anil1te/slvtbar ...");
+                using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
+                {
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("SLVTOS-ToolHub/" + CurrentVersion);
+                    string raw = await http.GetStringAsync(apiUrl).ConfigureAwait(false);
+                    string tag = "";
+                    string dlUrl = "";
+                    using (var doc = JsonDocument.Parse(raw))
+                    {
+                        var root = doc.RootElement;
+                        tag = root.TryGetProperty("tag_name", out var tagEl) ? tagEl.GetString() : "";
+                        if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var asset in assetsEl.EnumerateArray())
+                            {
+                                string name = asset.TryGetProperty("name", out var nEl) ? nEl.GetString() : "";
+                                if (string.Equals(name, "slvtbar.exe", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    dlUrl = asset.TryGetProperty("browser_download_url", out var uEl) ? uEl.GetString() : "";
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if (string.IsNullOrEmpty(dlUrl))
+                    {
+                        if (log != null) log("[!] No slvtbar.exe asset found in latest release (" + (tag ?? "none") + ").");
+                        return false;
+                    }
+
+                    string dest = string.IsNullOrWhiteSpace(targetExePath) ? @"C:\SLVTOS\SlvtBar\slvtbar.exe" : targetExePath;
+                    string destDir = Path.GetDirectoryName(dest);
+                    if (!Directory.Exists(destDir)) Directory.CreateDirectory(destDir);
+                    string tmp = dest + ".new";
+
+                    if (log != null) log("[GET] Downloading slvtbar.exe (" + tag + ") ...");
+                    byte[] data = await http.GetByteArrayAsync(dlUrl).ConfigureAwait(false);
+                    File.WriteAllBytes(tmp, data);
+
+                    if (File.Exists(dest))
+                    {
+                        try
+                        {
+                            var q = Process.Start(new ProcessStartInfo(dest, "--quit") { UseShellExecute = false, CreateNoWindow = true });
+                            if (q != null) q.WaitForExit(3000);
+                        }
+                        catch { }
+                        System.Threading.Thread.Sleep(400);
+                        foreach (var p in Process.GetProcessesByName("slvtbar"))
+                        {
+                            try { if (!p.WaitForExit(1500)) p.Kill(); } catch { }
+                        }
+                    }
+
+                    if (File.Exists(dest)) File.Delete(dest);
+                    File.Move(tmp, dest);
+                    Process.Start(new ProcessStartInfo(dest) { UseShellExecute = true, WorkingDirectory = destDir });
+                    if (log != null) log("[OK] SLVTBAR updated to " + tag + " and restarted.");
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (log != null) log("[ERR] SLVTBAR update failed: " + ex.Message);
+                return false;
             }
         }
 

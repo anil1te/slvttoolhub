@@ -37,7 +37,8 @@ namespace SlvtToolHub.Services
             list.Add(new TweakState { Id = "bt", Label = "Bluetooth Support (bthserv)", IsEnabled = IsServiceEnabled("bthserv"), Value = GetServiceStartLabel("bthserv") });
             list.Add(new TweakState { Id = "hibernate", Label = "Hibernation (hiberfil.sys)", IsEnabled = IsHibernationEnabled(), Value = IsHibernationEnabled() ? "ON" : "OFF" });
             list.Add(new TweakState { Id = "fastboot", Label = "Fast Startup (HiberbootEnabled)", IsEnabled = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 1) == 1, Value = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 1) == 1 ? "ON" : "OFF" });
-            list.Add(new TweakState { Id = "hvci", Label = "Core Isolation (HVCI)", IsEnabled = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0) == 1, Value = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0) == 1 ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "hvci", Label = "Core Isolation (VBS + HVCI)", IsEnabled = IsVbsHvciEnabled(), Value = IsVbsHvciEnabled() ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "mouse_raw", Label = "Raw Mouse Input (1:1, No Accel)", IsEnabled = IsRawMouseInput(), Value = IsRawMouseInput() ? "RAW 1:1" : "DEFAULT" });
             list.Add(new TweakState { Id = "ctx10", Label = "Classic Win10 Context Menu", IsEnabled = IsClassicContextMenu(), Value = IsClassicContextMenu() ? "CLASSIC" : "WIN11" });
             list.Add(new TweakState { Id = "telemetry", Label = "Telemetry (DiagTrack)", IsEnabled = IsServiceEnabled("DiagTrack"), Value = GetServiceStartLabel("DiagTrack") });
             return list;
@@ -85,6 +86,173 @@ namespace SlvtToolHub.Services
                     return k != null;
             }
             catch { return false; }
+        }
+
+        private bool IsVbsHvciEnabled()
+        {
+            int hvci = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0);
+            int vbs = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\DeviceGuard", "EnableVirtualizationBasedSecurity", 0);
+            return hvci == 1 || vbs == 1;
+        }
+
+        private bool IsRawMouseInput()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Mouse", false))
+                {
+                    if (k == null) return false;
+                    return string.Equals(k.GetValue("MouseSpeed") as string, "0", StringComparison.Ordinal)
+                        && string.Equals(k.GetValue("MouseThreshold1") as string, "0", StringComparison.Ordinal)
+                        && string.Equals(k.GetValue("MouseThreshold2") as string, "0", StringComparison.Ordinal);
+                }
+            }
+            catch { return false; }
+        }
+
+        public bool IsWebView2Installed()
+        {
+            string[] paths = new string[]
+            {
+                @"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+                @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+            };
+            foreach (var p in paths)
+            {
+                try
+                {
+                    using (var k = Registry.LocalMachine.OpenSubKey(p, false))
+                    {
+                        var pv = k != null ? k.GetValue("pv") as string : null;
+                        if (!string.IsNullOrWhiteSpace(pv) && pv != "0.0.0.0") return true;
+                    }
+                }
+                catch { }
+            }
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", false))
+                {
+                    var pv = k != null ? k.GetValue("pv") as string : null;
+                    if (!string.IsNullOrWhiteSpace(pv) && pv != "0.0.0.0") return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        public string FindSlvtBarExe()
+        {
+            string[] candidates = new string[]
+            {
+                @"C:\SLVTOS\SlvtBar\slvtbar.exe",
+                @"C:\slvtos\slvtbar\dist\slvtbar.exe",
+                Path.Combine(CatalogService.GetExeDir(), "slvtbar.exe"),
+                Path.Combine(CatalogService.GetExeDir(), "..", "SlvtBar", "slvtbar.exe")
+            };
+            foreach (var p in candidates)
+            {
+                try
+                {
+                    string full = Path.GetFullPath(p);
+                    if (File.Exists(full)) return full;
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        public bool IsSlvtBarRunning()
+        {
+            try { return Process.GetProcessesByName("slvtbar").Length > 0; }
+            catch { return false; }
+        }
+
+        public bool IsSlvtBarAutostart()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", false))
+                {
+                    if (k == null) return false;
+                    return !string.IsNullOrWhiteSpace(k.GetValue("SlvtBar") as string);
+                }
+            }
+            catch { return false; }
+        }
+
+        public string StartOrRestartSlvtBar()
+        {
+            string exe = FindSlvtBarExe();
+            if (string.IsNullOrEmpty(exe)) return "[!] slvtbar.exe not found (checked C:\\SLVTOS\\SlvtBar & C:\\slvtos\\slvtbar\\dist).";
+            try
+            {
+                if (IsSlvtBarRunning())
+                {
+                    RunCmd(exe, "--quit");
+                    System.Threading.Thread.Sleep(600);
+                    foreach (var p in Process.GetProcessesByName("slvtbar"))
+                    {
+                        try { if (!p.WaitForExit(1500)) p.Kill(); } catch { }
+                    }
+                }
+                Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
+                return "[OK] Launched SLVTBAR: " + exe;
+            }
+            catch (Exception ex)
+            {
+                return "[ERR] Failed to start SLVTBAR: " + ex.Message;
+            }
+        }
+
+        public string StopSlvtBarAndRestoreTaskbar()
+        {
+            try
+            {
+                string exe = FindSlvtBarExe();
+                if (!string.IsNullOrEmpty(exe) && IsSlvtBarRunning())
+                {
+                    RunCmd(exe, "--quit");
+                    System.Threading.Thread.Sleep(500);
+                }
+                foreach (var p in Process.GetProcessesByName("slvtbar"))
+                {
+                    try { p.Kill(); } catch { }
+                }
+                if (Process.GetProcessesByName("explorer").Length == 0)
+                {
+                    Process.Start("explorer.exe");
+                }
+                return "[OK] SLVTBAR stopped; Windows taskbar restored.";
+            }
+            catch (Exception ex)
+            {
+                return "[ERR] Failed to stop SLVTBAR: " + ex.Message;
+            }
+        }
+
+        public string SetSlvtBarAutostart(bool enable)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true))
+                {
+                    if (k == null) return "[ERR] Cannot open HKCU Run key.";
+                    if (enable)
+                    {
+                        string exe = FindSlvtBarExe();
+                        if (string.IsNullOrEmpty(exe)) return "[!] slvtbar.exe not found; cannot enable autostart.";
+                        k.SetValue("SlvtBar", "\"" + exe + "\"", RegistryValueKind.String);
+                        return "[OK] SLVTBAR autostart ENABLED (" + exe + ").";
+                    }
+                    k.DeleteValue("SlvtBar", false);
+                    return "[OK] SLVTBAR autostart DISABLED.";
+                }
+            }
+            catch (Exception ex)
+            {
+                return "[ERR] Autostart toggle failed: " + ex.Message;
+            }
         }
 
         private int ReadDwordLM(string subKey, string name, int fallback)
@@ -187,6 +355,94 @@ namespace SlvtToolHub.Services
             if (!IsAdmin()) return "[!] Administrator privileges required.";
             Process.Start(new ProcessStartInfo("cmd.exe", "/k dism /online /cleanup-image /startcomponentcleanup /resetbase") { UseShellExecute = true });
             return "[OK] Launched WinSxS component cleanup in new window.";
+        }
+
+        public string SetVbsHvci(bool enable)
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            string v = enable ? "1" : "0";
+            RunCmd("reg", @"add ""HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard"" /v EnableVirtualizationBasedSecurity /t REG_DWORD /d " + v + " /f");
+            RunCmd("reg", @"add ""HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"" /v Enabled /t REG_DWORD /d " + v + " /f");
+            return "[OK] VBS + HVCI set to " + (enable ? "ON" : "OFF") + " (reboot required).";
+        }
+
+        public string SetRawMouseInput(bool raw)
+        {
+            string val = raw ? "0" : "1";
+            string t1 = raw ? "0" : "6";
+            string t2 = raw ? "0" : "10";
+            RunCmd("reg", @"add ""HKCU\Control Panel\Mouse"" /v MouseSpeed /t REG_SZ /d """ + val + @""" /f");
+            RunCmd("reg", @"add ""HKCU\Control Panel\Mouse"" /v MouseThreshold1 /t REG_SZ /d """ + t1 + @""" /f");
+            RunCmd("reg", @"add ""HKCU\Control Panel\Mouse"" /v MouseThreshold2 /t REG_SZ /d """ + t2 + @""" /f");
+            return "[OK] Mouse input set to " + (raw ? "RAW 1:1 (no acceleration)" : "WINDOWS DEFAULT") + " (re-login to fully apply).";
+        }
+
+        public string QueryCompactOsState()
+        {
+            string output = RunCmdCapture("compact.exe", "/CompactOS:query", 15000);
+            if (string.IsNullOrWhiteSpace(output)) return "UNKNOWN";
+            if (output.IndexOf("is in the Compact state", StringComparison.OrdinalIgnoreCase) >= 0) return "COMPACT (ON)";
+            if (output.IndexOf("not in the Compact state", StringComparison.OrdinalIgnoreCase) >= 0) return "STANDARD (OFF)";
+            return output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)[0].Trim();
+        }
+
+        public string RunCompactOs(bool enable)
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            string arg = enable ? "/CompactOS:always" : "/CompactOS:never";
+            string output = RunCmdCapture("compact.exe", arg, 600000);
+            return "[OK] compact " + arg + " finished. " + (string.IsNullOrWhiteSpace(output) ? "" : output.Replace("\r", " ").Replace("\n", " ").Trim());
+        }
+
+        public string SetDnsPreset(string preset)
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            string ps;
+            if (string.Equals(preset, "DHCP", StringComparison.OrdinalIgnoreCase))
+            {
+                ps = "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses }";
+            }
+            else if (preset == "1.1.1.1")
+            {
+                ps = "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses @('1.1.1.1','1.0.0.1') }";
+            }
+            else if (preset == "9.9.9.9")
+            {
+                ps = "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses @('9.9.9.9','149.112.112.112') }";
+            }
+            else if (preset == "8.8.8.8")
+            {
+                ps = "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses @('8.8.8.8','8.8.4.4') }";
+            }
+            else
+            {
+                return "[!] Unknown DNS preset: " + preset;
+            }
+            RunCmd("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps + "\"");
+            RunCmd("ipconfig", "/flushdns");
+            return "[OK] DNS applied on active adapters: " + preset + " (cache flushed).";
+        }
+
+        private string RunCmdCapture(string exe, string args, int timeoutMs)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo(exe, args)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using (var p = Process.Start(psi))
+                {
+                    string stdout = p.StandardOutput.ReadToEnd();
+                    string stderr = p.StandardError.ReadToEnd();
+                    p.WaitForExit(timeoutMs);
+                    return string.IsNullOrWhiteSpace(stdout) ? stderr : stdout;
+                }
+            }
+            catch (Exception ex) { return "ERR: " + ex.Message; }
         }
 
         public string LaunchHackBgrt(string action)
