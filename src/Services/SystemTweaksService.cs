@@ -11,8 +11,17 @@ namespace SlvtToolHub.Services
     {
         public string Id { get; set; }
         public string Label { get; set; }
+        public string Hint { get; set; }
         public string Value { get; set; }
         public bool IsEnabled { get; set; }
+        public string StateBadge
+        {
+            get
+            {
+                string val = string.IsNullOrEmpty(Value) ? (IsEnabled ? "ON" : "OFF") : Value;
+                return (IsEnabled ? "● " : "○ ") + val;
+            }
+        }
     }
 
     public class SystemTweaksService
@@ -31,16 +40,39 @@ namespace SlvtToolHub.Services
         public List<TweakState> QueryAllStates()
         {
             var list = new List<TweakState>();
-            list.Add(new TweakState { Id = "wu_pause", Label = "Windows Update Pause (2077)", IsEnabled = IsWindowsUpdatePaused(), Value = IsWindowsUpdatePaused() ? "PAUSED [2077]" : "ACTIVE" });
-            list.Add(new TweakState { Id = "defender", Label = "Windows Defender Service", IsEnabled = IsServiceEnabled("WinDefend"), Value = GetServiceStartLabel("WinDefend") });
-            list.Add(new TweakState { Id = "spooler", Label = "Print Spooler (Spooler)", IsEnabled = IsServiceEnabled("Spooler"), Value = GetServiceStartLabel("Spooler") });
-            list.Add(new TweakState { Id = "bt", Label = "Bluetooth Support (bthserv)", IsEnabled = IsServiceEnabled("bthserv"), Value = GetServiceStartLabel("bthserv") });
-            list.Add(new TweakState { Id = "hibernate", Label = "Hibernation (hiberfil.sys)", IsEnabled = IsHibernationEnabled(), Value = IsHibernationEnabled() ? "ON" : "OFF" });
-            list.Add(new TweakState { Id = "fastboot", Label = "Fast Startup (HiberbootEnabled)", IsEnabled = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 1) == 1, Value = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 1) == 1 ? "ON" : "OFF" });
-            list.Add(new TweakState { Id = "hvci", Label = "Core Isolation (VBS + HVCI)", IsEnabled = IsVbsHvciEnabled(), Value = IsVbsHvciEnabled() ? "ON" : "OFF" });
-            list.Add(new TweakState { Id = "mouse_raw", Label = "Raw Mouse Input (1:1, No Accel)", IsEnabled = IsRawMouseInput(), Value = IsRawMouseInput() ? "RAW 1:1" : "DEFAULT" });
-            list.Add(new TweakState { Id = "ctx10", Label = "Classic Win10 Context Menu", IsEnabled = IsClassicContextMenu(), Value = IsClassicContextMenu() ? "CLASSIC" : "WIN11" });
-            list.Add(new TweakState { Id = "telemetry", Label = "Telemetry (DiagTrack)", IsEnabled = IsServiceEnabled("DiagTrack"), Value = GetServiceStartLabel("DiagTrack") });
+            bool wuPaused = IsWindowsUpdatePaused();
+            bool defOn = IsServiceEnabled("WinDefend");
+            bool telOn = IsServiceEnabled("DiagTrack");
+            bool sysmainOn = IsServiceEnabled("SysMain");
+            bool wsearchOn = IsServiceEnabled("WSearch");
+            bool spoolOn = IsServiceEnabled("Spooler");
+            bool btOn = IsServiceEnabled("bthserv");
+            bool hibOn = IsHibernationEnabled();
+            bool fastOn = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 1) == 1;
+            bool hvciOn = IsVbsHvciEnabled();
+            bool hagsOn = ReadDwordLM(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 1) == 2;
+            bool dvrOn = ReadDwordCU(@"System\GameConfigStore", "GameDVR_Enabled", 0) == 1;
+            bool rawOn = IsRawMouseInput();
+            bool ctxOn = IsClassicContextMenu();
+            bool extOn = ReadDwordCU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideFileExt", 1) == 0;
+            bool noBingOn = ReadDwordCU(@"Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 0) == 1;
+
+            list.Add(new TweakState { Id = "wu_pause", Label = "Pause Windows Update", Hint = "Freeze updates until 2077", IsEnabled = wuPaused, Value = wuPaused ? "PAUSED" : "ACTIVE" });
+            list.Add(new TweakState { Id = "defender", Label = "Windows Defender", Hint = "WinDefend service", IsEnabled = defOn, Value = defOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "telemetry", Label = "Telemetry (DiagTrack)", Hint = "Diagnostic tracking service", IsEnabled = telOn, Value = telOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "sysmain", Label = "SysMain (Superfetch)", Hint = "RAM preloader service", IsEnabled = sysmainOn, Value = sysmainOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "wsearch", Label = "Windows Search Indexer", Hint = "WSearch background indexing", IsEnabled = wsearchOn, Value = wsearchOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "spooler", Label = "Print Spooler", Hint = "Spooler printing service", IsEnabled = spoolOn, Value = spoolOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "bt", Label = "Bluetooth Service", Hint = "bthserv radio support", IsEnabled = btOn, Value = btOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "hibernate", Label = "Hibernation", Hint = "hiberfil.sys power state", IsEnabled = hibOn, Value = hibOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "fastboot", Label = "Fast Startup", Hint = "Hiberboot hybrid kernel", IsEnabled = fastOn, Value = fastOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "hvci", Label = "Core Isolation (VBS)", Hint = "HVCI + VBS memory guard", IsEnabled = hvciOn, Value = hvciOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "hags", Label = "GPU Scheduling (HAGS)", Hint = "HwSchMode=2 (reboot)", IsEnabled = hagsOn, Value = hagsOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "gamedvr", Label = "Game Bar & GameDVR", Hint = "Background capture", IsEnabled = dvrOn, Value = dvrOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "mouse_raw", Label = "Raw Mouse Input 1:1", Hint = "Disable pointer accel", IsEnabled = rawOn, Value = rawOn ? "RAW" : "DEF" });
+            list.Add(new TweakState { Id = "ctx10", Label = "Classic Context Menu", Hint = "Win10 full right-click", IsEnabled = ctxOn, Value = ctxOn ? "WIN10" : "WIN11" });
+            list.Add(new TweakState { Id = "file_ext", Label = "Show File Extensions", Hint = "Explorer extensions & hidden", IsEnabled = extOn, Value = extOn ? "ON" : "OFF" });
+            list.Add(new TweakState { Id = "no_bing", Label = "Block Start Web Search", Hint = "Disable Bing in Start menu", IsEnabled = noBingOn, Value = noBingOn ? "ON" : "OFF" });
             return list;
         }
 
@@ -270,6 +302,21 @@ namespace SlvtToolHub.Services
             catch { return fallback; }
         }
 
+        private int ReadDwordCU(string subKey, string name, int fallback)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(subKey, false))
+                {
+                    if (k == null) return fallback;
+                    var v = k.GetValue(name);
+                    if (v is int) return (int)v;
+                    return fallback;
+                }
+            }
+            catch { return fallback; }
+        }
+
         public string ToggleWindowsUpdatePause(bool pause)
         {
             if (!IsAdmin()) return "[!] Administrator privileges required.";
@@ -394,6 +441,72 @@ namespace SlvtToolHub.Services
             return "[OK] compact " + arg + " finished. " + (string.IsNullOrWhiteSpace(output) ? "" : output.Replace("\r", " ").Replace("\n", " ").Trim());
         }
 
+        public string SetFastStartup(bool enable)
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            RunCmd("reg", @"add ""HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power"" /v HiberbootEnabled /t REG_DWORD /d " + (enable ? "1" : "0") + " /f");
+            return "[OK] Fast Startup set to " + (enable ? "ON" : "OFF") + ".";
+        }
+
+        public string SetHags(bool enable)
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            RunCmd("reg", @"add ""HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers"" /v HwSchMode /t REG_DWORD /d " + (enable ? "2" : "1") + " /f");
+            return "[OK] GPU Scheduling (HAGS) set to " + (enable ? "ON" : "OFF") + " (reboot required).";
+        }
+
+        public string SetGameDvr(bool enable)
+        {
+            string v = enable ? "1" : "0";
+            RunCmd("reg", @"add ""HKCU\System\GameConfigStore"" /v GameDVR_Enabled /t REG_DWORD /d " + v + " /f");
+            RunCmd("reg", @"add ""HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR"" /v AppCaptureEnabled /t REG_DWORD /d " + v + " /f");
+            return "[OK] Game Bar & GameDVR set to " + (enable ? "ON" : "OFF") + ".";
+        }
+
+        public string SetFileExtensionsAndHidden(bool show)
+        {
+            RunCmd("reg", @"add ""HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"" /v HideFileExt /t REG_DWORD /d " + (show ? "0" : "1") + " /f");
+            RunCmd("reg", @"add ""HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"" /v Hidden /t REG_DWORD /d " + (show ? "1" : "2") + " /f");
+            return "[OK] File extensions & hidden files: " + (show ? "VISIBLE" : "HIDDEN") + ". Restart Explorer to apply.";
+        }
+
+        public string SetDisableBingSearch(bool disable)
+        {
+            RunCmd("reg", @"add ""HKCU\Software\Policies\Microsoft\Windows\Explorer"" /v DisableSearchBoxSuggestions /t REG_DWORD /d " + (disable ? "1" : "0") + " /f");
+            return "[OK] Start web search (Bing): " + (disable ? "BLOCKED" : "ALLOWED") + ". Restart Explorer to apply.";
+        }
+
+        public string OpenHostsEditor()
+        {
+            try
+            {
+                string hosts = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"drivers\etc\hosts");
+                Process.Start(new ProcessStartInfo("notepad.exe", "\"" + hosts + "\"") { UseShellExecute = true, Verb = "runas" });
+                return "[OK] Opened hosts file in Notepad (Admin).";
+            }
+            catch (Exception ex) { return "[ERR] Failed to open hosts file: " + ex.Message; }
+        }
+
+        public string OpenStartupApps()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true });
+                return "[OK] Opened Startup Apps settings.";
+            }
+            catch (Exception ex) { return "[ERR] Failed to open Startup Apps: " + ex.Message; }
+        }
+
+        public string OpenEnvVariables()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("rundll32.exe", "sysdm.cpl,EditEnvironmentVariables") { UseShellExecute = true });
+                return "[OK] Opened Environment Variables dialog.";
+            }
+            catch (Exception ex) { return "[ERR] Failed to open Environment Variables: " + ex.Message; }
+        }
+
         public string SetDnsPreset(string preset)
         {
             if (!IsAdmin()) return "[!] Administrator privileges required.";
@@ -414,6 +527,10 @@ namespace SlvtToolHub.Services
             {
                 ps = "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses @('8.8.8.8','8.8.4.4') }";
             }
+            else if (string.Equals(preset, "ADGUARD", StringComparison.OrdinalIgnoreCase))
+            {
+                ps = "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses @('94.140.14.14','94.140.15.15') }";
+            }
             else
             {
                 return "[!] Unknown DNS preset: " + preset;
@@ -421,6 +538,201 @@ namespace SlvtToolHub.Services
             RunCmd("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps + "\"");
             RunCmd("ipconfig", "/flushdns");
             return "[OK] DNS applied on active adapters: " + preset + " (cache flushed).";
+        }
+
+        public bool IsCompactOsEnabled()
+        {
+            return QueryCompactOsState().StartsWith("COMPACT", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public string CleanTempAndPrefetch()
+        {
+            RunCmd("ipconfig", "/flushdns");
+            long freedBytes = 0;
+            int removed = 0;
+            var dirs = new List<string> { Path.GetTempPath(), @"C:\Windows\Temp" };
+            if (IsAdmin()) dirs.Add(@"C:\Windows\Prefetch");
+
+            foreach (var dir in dirs)
+            {
+                if (!Directory.Exists(dir)) continue;
+                try
+                {
+                    foreach (var f in Directory.GetFiles(dir))
+                    {
+                        try
+                        {
+                            long len = new FileInfo(f).Length;
+                            File.Delete(f);
+                            freedBytes += len;
+                            removed++;
+                        }
+                        catch { }
+                    }
+                    foreach (var sub in Directory.GetDirectories(dir))
+                    {
+                        try
+                        {
+                            freedBytes += DirSizeSafe(sub);
+                            Directory.Delete(sub, true);
+                            removed++;
+                        }
+                        catch { }
+                    }
+                }
+                catch { }
+            }
+            double mb = freedBytes / (1024.0 * 1024.0);
+            return string.Format("[OK] DNS flushed; cleaned {0} items ({1:F1} MB freed).", removed, mb);
+        }
+
+        public string CleanWindowsUpdateCache()
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            RunCmd("net", "stop wuauserv");
+            RunCmd("net", "stop bits");
+            long freedBytes = 0;
+            int removed = 0;
+            string dlDir = @"C:\Windows\SoftwareDistribution\Download";
+            if (Directory.Exists(dlDir))
+            {
+                try
+                {
+                    foreach (var f in Directory.GetFiles(dlDir))
+                    {
+                        try { freedBytes += new FileInfo(f).Length; File.Delete(f); removed++; } catch { }
+                    }
+                    foreach (var sub in Directory.GetDirectories(dlDir))
+                    {
+                        try { freedBytes += DirSizeSafe(sub); Directory.Delete(sub, true); removed++; } catch { }
+                    }
+                }
+                catch { }
+            }
+            if (!IsWindowsUpdatePaused()) RunCmd("net", "start wuauserv");
+            double mb = freedBytes / (1024.0 * 1024.0);
+            return string.Format("[OK] Windows Update cache cleared: {0} items ({1:F1} MB freed).", removed, mb);
+        }
+
+        public string RebuildIconAndThumbCache()
+        {
+            int removed = 0;
+            try
+            {
+                foreach (var p in Process.GetProcessesByName("explorer")) { try { p.Kill(); p.WaitForExit(2000); } catch { } }
+                string expDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Windows\Explorer");
+                if (Directory.Exists(expDir))
+                {
+                    foreach (var pattern in new[] { "iconcache*.db", "thumbcache*.db" })
+                    {
+                        foreach (var f in Directory.GetFiles(expDir, pattern))
+                        {
+                            try { File.Delete(f); removed++; } catch { }
+                        }
+                    }
+                }
+                Process.Start("explorer.exe");
+                return "[OK] Rebuilt icon/thumb cache (" + removed + " db files removed).";
+            }
+            catch (Exception ex)
+            {
+                try { if (Process.GetProcessesByName("explorer").Length == 0) Process.Start("explorer.exe"); } catch { }
+                return "[ERR] Icon cache rebuild failed: " + ex.Message;
+            }
+        }
+
+        public string RunSsdTrim()
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            Process.Start(new ProcessStartInfo("cmd.exe", "/c defrag C: /O & pause") { UseShellExecute = true });
+            return "[OK] Launched SSD TRIM / Optimize (defrag C: /O).";
+        }
+
+        public string RunSystemRepair(string mode)
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            if (string.Equals(mode, "sfc", StringComparison.OrdinalIgnoreCase))
+            {
+                Process.Start(new ProcessStartInfo("cmd.exe", "/k sfc /scannow") { UseShellExecute = true });
+                return "[OK] Launched SFC /scannow in new window.";
+            }
+            Process.Start(new ProcessStartInfo("cmd.exe", "/k dism /online /cleanup-image /restorehealth") { UseShellExecute = true });
+            return "[OK] Launched DISM /RestoreHealth in new window.";
+        }
+
+        public string AddSlvtosDefenderExclusion()
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            RunCmd("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"Add-MpPreference -ExclusionPath 'C:\\SLVTOS','C:\\slvtos' -ErrorAction SilentlyContinue\"");
+            return "[OK] Added C:\\SLVTOS & C:\\slvtos to Defender exclusions.";
+        }
+
+        public string ResetNetworkStack()
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            RunCmd("ipconfig", "/flushdns");
+            RunCmd("netsh", "winsock reset");
+            RunCmd("netsh", "int ip reset");
+            return "[OK] Network stack reset (DNS/Winsock/TCP-IP). Reboot recommended.";
+        }
+
+        public bool IsSafeBootEnabled()
+        {
+            string outText = RunCmdCapture("bcdedit.exe", "/enum {current}", 5000);
+            return !string.IsNullOrEmpty(outText) && outText.IndexOf("safeboot", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public string SetSafeBoot(bool enable)
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            if (enable)
+                RunCmd("bcdedit.exe", "/set {current} safeboot minimal");
+            else
+                RunCmd("bcdedit.exe", "/deletevalue {current} safeboot");
+            return "[OK] Safe Boot (minimal) set to " + (enable ? "ON (next reboot)" : "OFF") + ".";
+        }
+
+        public string BackupHostDrivers()
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            string dest = @"C:\SLVTOS\DriversBackup_" + DateTime.Now.ToString("yyyyMMdd_HHmm");
+            try
+            {
+                Directory.CreateDirectory(dest);
+                string installerCmd = Path.Combine(dest, "Install-Drivers.cmd");
+                File.WriteAllText(installerCmd,
+                    "@echo off\r\n" +
+                    "echo Installing backed-up drivers from %~dp0 ...\r\n" +
+                    "pnputil /add-driver \"%~dp0*.inf\" /subdirs /install\r\n" +
+                    "pause\r\n");
+                Process.Start(new ProcessStartInfo("cmd.exe", "/k dism.exe /online /export-driver /destination:\"" + dest + "\"") { UseShellExecute = true });
+                return "[OK] Exporting host drivers to " + dest + " (+ Install-Drivers.cmd).";
+            }
+            catch (Exception ex)
+            {
+                return "[ERR] Driver backup failed: " + ex.Message;
+            }
+        }
+
+        public string RebootToUefi()
+        {
+            if (!IsAdmin()) return "[!] Administrator privileges required.";
+            RunCmd("shutdown.exe", "/r /fw /t 3");
+            return "[OK] Rebooting into UEFI firmware in 3 seconds...";
+        }
+
+        private long DirSizeSafe(string path)
+        {
+            long sum = 0;
+            try
+            {
+                foreach (var f in Directory.GetFiles(path, "*", SearchOption.AllDirectories))
+                {
+                    try { sum += new FileInfo(f).Length; } catch { }
+                }
+            }
+            catch { }
+            return sum;
         }
 
         private string RunCmdCapture(string exe, string args, int timeoutMs)

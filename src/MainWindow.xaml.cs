@@ -23,6 +23,8 @@ namespace SlvtToolHub
         private List<AppEntry> _allApps = new List<AppEntry>();
         private string _activeCategory = "ALL";
         private bool _isBusy = false;
+        private bool _compactOn = false;
+        private bool _safeBootOn = false;
 
         public MainWindow()
         {
@@ -34,9 +36,6 @@ namespace SlvtToolHub
 
             TxtTitle.Text = "SLVTOS // TOOLHUB v" + UpdateService.CurrentVersion;
             _settings = _catalogSvc.LoadSettings();
-            TxtCatalogUrl.Text = _settings.catalogUrl ?? "";
-            TxtGithubRepo.Text = _settings.githubRepo ?? "";
-            TxtLocalPath.Text = _settings.localCatalogPath ?? "";
 
             HighlightNav("software");
             HighlightCategoryChip("ALL");
@@ -51,14 +50,24 @@ namespace SlvtToolHub
             TxtLog.ScrollToEnd();
         }
 
+        private void BtnClearLog_Click(object sender, RoutedEventArgs e)
+        {
+            TxtLog.Clear();
+        }
+
+        private void StyleStateButton(Button btn, bool active, string label)
+        {
+            btn.Content = label;
+            btn.Style = (Style)FindResource(active ? "MonoBtnPrimary" : "MonoBtn");
+        }
+
         private async Task LoadCatalogAsync(bool preferRemote)
         {
             AppendLog("Loading software catalog...");
             var res = await _catalogSvc.LoadCatalogAsync(_settings, preferRemote);
             _allApps = (res.Catalog.apps ?? new AppEntry[0]).ToList();
-            TxtSubtitle.Text = "// " + res.Source;
             ApplyFilter();
-            AppendLog("Loaded " + _allApps.Count + " apps from " + res.Source);
+            AppendLog("Loaded " + _allApps.Count + " apps from " + res.Source + ".");
         }
 
         private void ApplyFilter()
@@ -95,9 +104,7 @@ namespace SlvtToolHub
                 var btn = child as Button;
                 if (btn == null) continue;
                 bool active = string.Equals(btn.Tag as string, cat, StringComparison.OrdinalIgnoreCase);
-                btn.Background = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(14, 14, 14));
-                btn.Foreground = active ? new SolidColorBrush(Color.FromRgb(5, 5, 5)) : new SolidColorBrush(Color.FromRgb(190, 190, 190));
-                btn.BorderBrush = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(38, 38, 38));
+                btn.Style = (Style)FindResource(active ? "MonoBtnPrimary" : "MonoBtn");
             }
         }
 
@@ -131,7 +138,7 @@ namespace SlvtToolHub
         private void UpdateInstallCount()
         {
             int n = _allApps.Count(a => a.IsSelected);
-            BtnInstallSelected.Content = "[ INSTALL SELECTED (" + n + ") ]";
+            BtnInstallSelected.Content = "[ INSTALL (" + n + ") ]";
         }
 
         private void RefreshTweaks()
@@ -140,15 +147,34 @@ namespace SlvtToolHub
             string exe = _tweakSvc.FindSlvtBarExe();
             bool running = _tweakSvc.IsSlvtBarRunning();
             bool autostart = _tweakSvc.IsSlvtBarAutostart();
-            TxtSlvtBarStatus.Text = "STATUS: " + (running ? "RUNNING" : "STOPPED")
-                + "  |  AUTOSTART: " + (autostart ? "ON" : "OFF")
-                + "  |  EXE: " + (string.IsNullOrEmpty(exe) ? "MISSING" : exe);
-            BtnSlvtBarAutostart.Content = autostart ? "[ AUTOSTART: ON ]" : "[ AUTOSTART: OFF ]";
+
+            TxtSlvtBarPath.Text = string.IsNullOrEmpty(exe) ? "slvtbar.exe not found" : exe;
+            StyleStateButton(BtnSlvtBarToggle, running, running ? "[ ● RUNNING ]" : "[ ○ STOPPED ]");
+            StyleStateButton(BtnSlvtBarAutostart, autostart, autostart ? "[ ● AUTOSTART ]" : "[ ○ AUTOSTART ]");
+        }
+
+        private async void RefreshCleanupStatesAsync()
+        {
+            TxtCompactOsState.Text = "CompactOS: checking...";
+            TxtSafeBootState.Text = "Safe Boot: checking...";
+            var states = await Task.Run(() =>
+            {
+                string compactLabel = _tweakSvc.QueryCompactOsState();
+                bool compact = compactLabel.StartsWith("COMPACT", StringComparison.OrdinalIgnoreCase);
+                bool safeBoot = _tweakSvc.IsSafeBootEnabled();
+                return Tuple.Create(compactLabel, compact, safeBoot);
+            });
+            _compactOn = states.Item2;
+            _safeBootOn = states.Item3;
+            TxtCompactOsState.Text = "CompactOS: " + states.Item1;
+            TxtSafeBootState.Text = "Safe Boot: " + (_safeBootOn ? "MINIMAL (ON)" : "NORMAL (OFF)");
+            StyleStateButton(BtnCompactToggle, _compactOn, _compactOn ? "[ ● COMPACTOS: ON ]" : "[ ○ COMPACTOS: OFF ]");
+            StyleStateButton(BtnSafeBootToggle, _safeBootOn, _safeBootOn ? "[ ● SAFE BOOT: ON ]" : "[ ○ SAFE BOOT: OFF ]");
         }
 
         private void HighlightNav(string active)
         {
-            Button[] btns = { NavSoftware, NavSystem, NavCleanup, NavConfig };
+            Button[] btns = { NavSoftware, NavSystem, NavCleanup };
             foreach (var b in btns)
             {
                 bool isAct = string.Equals(b.Tag as string, active, StringComparison.OrdinalIgnoreCase);
@@ -159,7 +185,9 @@ namespace SlvtToolHub
             ViewSoftware.Visibility = active == "software" ? Visibility.Visible : Visibility.Collapsed;
             ViewSystem.Visibility   = active == "system"   ? Visibility.Visible : Visibility.Collapsed;
             ViewCleanup.Visibility  = active == "cleanup"  ? Visibility.Visible : Visibility.Collapsed;
-            ViewConfig.Visibility   = active == "config"   ? Visibility.Visible : Visibility.Collapsed;
+
+            if (active == "cleanup")
+                RefreshCleanupStatesAsync();
         }
 
         private void Nav_Click(object sender, RoutedEventArgs e)
@@ -210,6 +238,7 @@ namespace SlvtToolHub
                     AppendLog("[AUTO] Prepended WebView2 Runtime (required by Clash Verge Rev).");
                 }
             }
+
             bool needsWinget = selected.Any(a =>
                 !string.Equals(a.type, "direct", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(a.type, "oneshot", StringComparison.OrdinalIgnoreCase));
@@ -245,54 +274,60 @@ namespace SlvtToolHub
             AppendLog("[OK] Refreshed live system states.");
         }
 
+        private void BtnTweakToggle_Click(object sender, RoutedEventArgs e)
+        {
+            var btn = sender as Button;
+            var t = btn != null ? btn.Tag as TweakState : null;
+            if (t == null) return;
+            ApplyTweakAction(t.Id, !t.IsEnabled);
+        }
+
         private void ApplyTweakAction(string id, bool enable)
         {
             string res = "[?] Unknown tweak: " + id;
             switch (id)
             {
-                case "wu_pause": res = _tweakSvc.ToggleWindowsUpdatePause(enable); break;
-                case "defender": res = _tweakSvc.SetServiceMode("WinDefend", enable ? 2 : 4); break;
-                case "spooler":  res = _tweakSvc.SetServiceMode("Spooler", enable ? 2 : 4); break;
-                case "bt":       res = _tweakSvc.SetServiceMode("bthserv", enable ? 3 : 4); break;
-                case "telemetry":res = _tweakSvc.SetServiceMode("DiagTrack", enable ? 2 : 4); break;
-                case "hibernate":res = _tweakSvc.SetHibernation(enable); break;
-                case "ctx10":    res = _tweakSvc.SetClassicContextMenu(enable); break;
-                case "fastboot":
-                    res = _tweakSvc.IsAdmin()
-                        ? "Use powercfg / reg to toggle HiberbootEnabled."
-                        : "[!] Administrator privileges required.";
-                    if (_tweakSvc.IsAdmin())
-                    {
-                        Process.Start(new ProcessStartInfo("reg.exe", @"add ""HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power"" /v HiberbootEnabled /t REG_DWORD /d " + (enable ? "1" : "0") + " /f") { UseShellExecute = false, CreateNoWindow = true });
-                        res = "[OK] Fast Startup set to " + (enable ? "ON" : "OFF");
-                    }
-                    break;
-                case "hvci":
-                    res = _tweakSvc.SetVbsHvci(enable);
-                    break;
-                case "mouse_raw":
-                    res = _tweakSvc.SetRawMouseInput(enable);
-                    break;
+                case "wu_pause":  res = _tweakSvc.ToggleWindowsUpdatePause(enable); break;
+                case "defender":  res = _tweakSvc.SetServiceMode("WinDefend", enable ? 2 : 4); break;
+                case "telemetry": res = _tweakSvc.SetServiceMode("DiagTrack", enable ? 2 : 4); break;
+                case "sysmain":   res = _tweakSvc.SetServiceMode("SysMain", enable ? 2 : 4); break;
+                case "wsearch":   res = _tweakSvc.SetServiceMode("WSearch", enable ? 2 : 4); break;
+                case "spooler":   res = _tweakSvc.SetServiceMode("Spooler", enable ? 2 : 4); break;
+                case "bt":        res = _tweakSvc.SetServiceMode("bthserv", enable ? 3 : 4); break;
+                case "hibernate": res = _tweakSvc.SetHibernation(enable); break;
+                case "fastboot":  res = _tweakSvc.SetFastStartup(enable); break;
+                case "hvci":      res = _tweakSvc.SetVbsHvci(enable); break;
+                case "hags":      res = _tweakSvc.SetHags(enable); break;
+                case "gamedvr":   res = _tweakSvc.SetGameDvr(enable); break;
+                case "mouse_raw": res = _tweakSvc.SetRawMouseInput(enable); break;
+                case "ctx10":     res = _tweakSvc.SetClassicContextMenu(enable); break;
+                case "file_ext":  res = _tweakSvc.SetFileExtensionsAndHidden(enable); break;
+                case "no_bing":   res = _tweakSvc.SetDisableBingSearch(enable); break;
             }
             AppendLog(res);
             RefreshTweaks();
         }
 
-        private void BtnTweakOn_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null) ApplyTweakAction(b.Tag as string, true); }
-        private void BtnTweakOff_Click(object sender, RoutedEventArgs e) { var b = sender as Button; if (b != null) ApplyTweakAction(b.Tag as string, false); }
-
-        private void BtnStore_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.InstallMicrosoftStore()); }
-        private void BtnPower_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.ActivateUltimatePerformance()); }
-        private void BtnRestartExplorer_Click(object sender, RoutedEventArgs e)
+        private void BtnSlvtBarToggle_Click(object sender, RoutedEventArgs e)
         {
-            foreach (var p in Process.GetProcessesByName("explorer")) { try { p.Kill(); } catch { } }
-            Process.Start("explorer.exe");
-            AppendLog("[OK] Restarted explorer.exe.");
+            AppendLog(_tweakSvc.IsSlvtBarRunning()
+                ? _tweakSvc.StopSlvtBarAndRestoreTaskbar()
+                : _tweakSvc.StartOrRestartSlvtBar());
+            RefreshTweaks();
         }
 
-        private void BtnSlvtBarStart_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.StartOrRestartSlvtBar()); RefreshTweaks(); }
-        private void BtnSlvtBarStop_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.StopSlvtBarAndRestoreTaskbar()); RefreshTweaks(); }
-        private void BtnSlvtBarAutostart_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.SetSlvtBarAutostart(!_tweakSvc.IsSlvtBarAutostart())); RefreshTweaks(); }
+        private void BtnSlvtBarRestart_Click(object sender, RoutedEventArgs e)
+        {
+            AppendLog(_tweakSvc.StartOrRestartSlvtBar());
+            RefreshTweaks();
+        }
+
+        private void BtnSlvtBarAutostart_Click(object sender, RoutedEventArgs e)
+        {
+            AppendLog(_tweakSvc.SetSlvtBarAutostart(!_tweakSvc.IsSlvtBarAutostart()));
+            RefreshTweaks();
+        }
+
         private async void BtnSlvtBarUpdate_Click(object sender, RoutedEventArgs e)
         {
             BtnSlvtBarUpdate.IsEnabled = false;
@@ -308,51 +343,68 @@ namespace SlvtToolHub
             }
         }
 
-        private async void BtnCompactQuery_Click(object sender, RoutedEventArgs e)
+        private void BtnStore_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.InstallMicrosoftStore()); }
+        private void BtnPower_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.ActivateUltimatePerformance()); }
+        private void BtnStartupApps_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.OpenStartupApps()); }
+        private void BtnHostsFile_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.OpenHostsEditor()); }
+        private void BtnEnvVars_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.OpenEnvVariables()); }
+        private void BtnRestartExplorer_Click(object sender, RoutedEventArgs e)
         {
-            TxtCompactOsState.Text = "STATE: QUERYING...";
-            string state = await Task.Run(() => _tweakSvc.QueryCompactOsState());
-            TxtCompactOsState.Text = "STATE: " + state;
-            AppendLog("[OK] CompactOS state: " + state);
+            foreach (var p in Process.GetProcessesByName("explorer")) { try { p.Kill(); } catch { } }
+            Process.Start("explorer.exe");
+            AppendLog("[OK] Restarted explorer.exe.");
         }
 
-        private async void BtnCompactOn_Click(object sender, RoutedEventArgs e)
+        private void BtnRefreshCleanup_Click(object sender, RoutedEventArgs e)
         {
-            BtnCompactOn.IsEnabled = false;
-            BtnCompactOff.IsEnabled = false;
-            AppendLog("[RUN] Enabling CompactOS (may take several minutes)...");
+            RefreshCleanupStatesAsync();
+            AppendLog("[OK] Refreshing CompactOS & Safe Boot states...");
+        }
+
+        private async void BtnCleanTempPrefetch_Click(object sender, RoutedEventArgs e)
+        {
+            AppendLog("[RUN] Cleaning temp / prefetch & flushing DNS...");
+            string res = await Task.Run(() => _tweakSvc.CleanTempAndPrefetch());
+            AppendLog(res);
+        }
+
+        private async void BtnCleanWuCache_Click(object sender, RoutedEventArgs e)
+        {
+            AppendLog("[RUN] Clearing Windows Update download cache...");
+            string res = await Task.Run(() => _tweakSvc.CleanWindowsUpdateCache());
+            AppendLog(res);
+        }
+
+        private async void BtnRebuildIconCache_Click(object sender, RoutedEventArgs e)
+        {
+            AppendLog("[RUN] Rebuilding icon & thumbnail cache...");
+            string res = await Task.Run(() => _tweakSvc.RebuildIconAndThumbCache());
+            AppendLog(res);
+        }
+
+        private void BtnDismCleanup_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.RunDismCleanup()); }
+
+        private async void BtnCompactToggle_Click(object sender, RoutedEventArgs e)
+        {
+            bool target = !_compactOn;
+            BtnCompactToggle.IsEnabled = false;
+            AppendLog("[RUN] " + (target ? "Enabling" : "Disabling") + " CompactOS (may take several minutes)...");
             try
             {
-                string res = await Task.Run(() => _tweakSvc.RunCompactOs(true));
+                string res = await Task.Run(() => _tweakSvc.RunCompactOs(target));
                 AppendLog(res);
-                string state = await Task.Run(() => _tweakSvc.QueryCompactOsState());
-                TxtCompactOsState.Text = "STATE: " + state;
+                RefreshCleanupStatesAsync();
             }
             finally
             {
-                BtnCompactOn.IsEnabled = true;
-                BtnCompactOff.IsEnabled = true;
+                BtnCompactToggle.IsEnabled = true;
             }
         }
 
-        private async void BtnCompactOff_Click(object sender, RoutedEventArgs e)
-        {
-            BtnCompactOn.IsEnabled = false;
-            BtnCompactOff.IsEnabled = false;
-            AppendLog("[RUN] Disabling CompactOS (may take several minutes)...");
-            try
-            {
-                string res = await Task.Run(() => _tweakSvc.RunCompactOs(false));
-                AppendLog(res);
-                string state = await Task.Run(() => _tweakSvc.QueryCompactOsState());
-                TxtCompactOsState.Text = "STATE: " + state;
-            }
-            finally
-            {
-                BtnCompactOn.IsEnabled = true;
-                BtnCompactOff.IsEnabled = true;
-            }
-        }
+        private void BtnSsdTrim_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.RunSsdTrim()); }
+        private void BtnSfc_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.RunSystemRepair("sfc")); }
+        private void BtnDismRepair_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.RunSystemRepair("dism")); }
+        private void BtnDefenderExclude_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.AddSlvtosDefenderExclusion()); }
 
         private void BtnDns_Click(object sender, RoutedEventArgs e)
         {
@@ -360,8 +412,33 @@ namespace SlvtToolHub
             if (b != null) AppendLog(_tweakSvc.SetDnsPreset(b.Tag as string ?? "DHCP"));
         }
 
-        private void BtnFlushTemp_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.FlushDnsAndTemp()); }
-        private void BtnDismCleanup_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.RunDismCleanup()); }
+        private async void BtnResetNet_Click(object sender, RoutedEventArgs e)
+        {
+            AppendLog("[RUN] Resetting DNS / Winsock / TCP-IP stack...");
+            string res = await Task.Run(() => _tweakSvc.ResetNetworkStack());
+            AppendLog(res);
+        }
+
+        private void BtnSafeBootToggle_Click(object sender, RoutedEventArgs e)
+        {
+            string res = _tweakSvc.SetSafeBoot(!_safeBootOn);
+            AppendLog(res);
+            RefreshCleanupStatesAsync();
+        }
+
+        private void BtnBackupDrivers_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.BackupHostDrivers()); }
+
+        private void BtnRebootUefi_Click(object sender, RoutedEventArgs e)
+        {
+            var ans = MessageBox.Show(
+                "Reboot immediately into UEFI / BIOS firmware settings?",
+                "SLVTOS // UEFI REBOOT",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (ans == MessageBoxResult.Yes)
+                AppendLog(_tweakSvc.RebootToUefi());
+        }
+
         private void BtnBgrtStatus_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.LaunchHackBgrt("Status")); }
         private void BtnBgrtInstall_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.LaunchHackBgrt("Install")); }
         private void BtnBgrtRemove_Click(object sender, RoutedEventArgs e) { AppendLog(_tweakSvc.LaunchHackBgrt("Uninstall")); }
@@ -369,7 +446,7 @@ namespace SlvtToolHub
         private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
         {
             BtnCheckUpdate.IsEnabled = false;
-            AppendLog("Checking GitHub Releases for updates...");
+            AppendLog("Checking for updates...");
             try
             {
                 var res = await _updateSvc.CheckForUpdateAsync(_settings.githubRepo);
@@ -392,21 +469,6 @@ namespace SlvtToolHub
             {
                 BtnCheckUpdate.IsEnabled = true;
             }
-        }
-
-        private async void BtnSaveConfig_Click(object sender, RoutedEventArgs e)
-        {
-            _settings.catalogUrl = (TxtCatalogUrl.Text ?? "").Trim();
-            _settings.githubRepo = (TxtGithubRepo.Text ?? "").Trim();
-            _settings.localCatalogPath = (TxtLocalPath.Text ?? "").Trim();
-            _catalogSvc.SaveSettings(_settings);
-            AppendLog("[OK] Saved toolhub.config.json (" + CatalogService.GetExeDir() + ")");
-            await LoadCatalogAsync(true);
-        }
-
-        private void BtnOpenDir_Click(object sender, RoutedEventArgs e)
-        {
-            Process.Start("explorer.exe", CatalogService.GetExeDir());
         }
     }
 }

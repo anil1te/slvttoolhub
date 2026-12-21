@@ -20,7 +20,7 @@ namespace SlvtToolHub.Services
 
     public class UpdateService
     {
-        public const string CurrentVersion = "1.1.0";
+        public const string CurrentVersion = "1.2.0";
 
         public async Task<UpdateCheckResult> CheckForUpdateAsync(string githubRepo)
         {

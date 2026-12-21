@@ -94,7 +94,7 @@ namespace SlvtToolHub.Services
                         if (remote != null && remote.apps != null && remote.apps.Length > 0)
                         {
                             try { File.WriteAllText(_cachePath, raw, Encoding.UTF8); } catch { }
-                            return new CatalogLoadResult { Catalog = remote, Source = "GITHUB REMOTE (" + cfg.catalogUrl + ")" };
+                            return new CatalogLoadResult { Catalog = remote, Source = "REMOTE CATALOG" };
                         }
                     }
                 }
@@ -107,7 +107,7 @@ namespace SlvtToolHub.Services
                 {
                     var cached = JsonSerializer.Deserialize<CatalogRoot>(File.ReadAllText(_cachePath, Encoding.UTF8), _jsonOpts);
                     if (cached != null && cached.apps != null && cached.apps.Length > 0)
-                        return new CatalogLoadResult { Catalog = cached, Source = "LOCAL CACHE (" + _cachePath + ")" };
+                        return new CatalogLoadResult { Catalog = cached, Source = "LOCAL CACHE" };
                 }
                 catch { }
             }
@@ -117,7 +117,7 @@ namespace SlvtToolHub.Services
             {
                 var local = JsonSerializer.Deserialize<CatalogRoot>(File.ReadAllText(localPath, Encoding.UTF8), _jsonOpts);
                 if (local != null && local.apps != null && local.apps.Length > 0)
-                    return new CatalogLoadResult { Catalog = local, Source = "LOCAL FILE (" + localPath + ")" };
+                    return new CatalogLoadResult { Catalog = local, Source = "LOCAL CATALOG" };
             }
 
             return new CatalogLoadResult { Catalog = new CatalogRoot { catalogName = "EMPTY", apps = new AppEntry[0] }, Source = "NO CATALOG FOUND" };
